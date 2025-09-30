@@ -5,9 +5,46 @@ import { Ionicons } from '@expo/vector-icons';
 
 // ✅ SoundManager import
 import { playTapSound } from "./SoundManager";
+// ✅ Firebase helper import
+import { saveSequenceGameScore } from "./firebase/firebasehelper";
 
 export default function CompletionScreen({ route, navigation }) {
-  const { sequence } = route.params;
+  const { sequence, score, total, timeUp, timeLeft = 0 } = route.params;
+
+  const handleNextPress = async () => {
+    playTapSound();
+    
+    try {
+      // Calculate time spent (60 seconds - timeLeft)
+      const timeSpent = 60 - timeLeft;
+      
+      // Prepare data for Firebase
+      const sequenceData = {
+        levelName: sequence.name,
+        score: score,
+        total: total,
+        timeSpent: timeSpent,
+        timeUp: timeUp,
+        percentage: Math.round((score / total) * 100)
+      };
+
+      // Save to Firebase
+      await saveSequenceGameScore(sequenceData);
+      
+      // Navigate to Level screen
+      navigation.navigate("Level");
+      
+    } catch (error) {
+      console.error("Error saving game data:", error);
+      // Still navigate even if save fails
+      navigation.navigate("Level");
+    }
+  };
+
+  const handleReplayPress = () => {
+    playTapSound();
+    navigation.navigate("Game", { sequence });
+  };
 
   return (
     <LinearGradient
@@ -30,29 +67,33 @@ export default function CompletionScreen({ route, navigation }) {
               end={{ x: 1, y: 1 }}
             >
               <Ionicons name="trophy" size={40} color="#FFF" style={styles.trophyIcon} />
-              <Text style={styles.title}>Congratulations! 🎉🎉</Text>
-              <Text style={styles.subtitle}>You Score {sequence.data.length} out of {sequence.data.length} </Text>
+              <Text style={styles.title}>
+                {timeUp ? "Time's Up! ⏰" : "Congratulations! 🎉🎉"}
+              </Text>
+              <Text style={styles.subtitle}>
+                You scored {score} out of {total}
+              </Text>
+              <Text style={styles.percentage}>
+                Success Rate: {Math.round((score / total) * 100)}%
+              </Text>
+              {timeUp && (
+                <Text style={styles.timeUpText}>
+                  Don't worry! Try again to improve your score.
+                </Text>
+              )}
               
               <View style={styles.buttonContainer}>
-                {/* ✅ Next Button with Tap Sound */}
                 <TouchableOpacity 
                   style={[styles.btn, styles.nextBtn]} 
-                  onPress={() => {
-                    playTapSound();
-                    navigation.navigate("Level");
-                  }}
+                  onPress={handleNextPress}
                 >
                   <Ionicons name="arrow-forward" size={20} color="#FFF" />
                   <Text style={styles.btnText}>Next</Text>
                 </TouchableOpacity>
 
-                {/* ✅ Replay Button with Tap Sound */}
                 <TouchableOpacity 
                   style={[styles.btn, styles.replayBtn]} 
-                  onPress={() => {
-                    playTapSound();
-                    navigation.navigate("Game", { sequence });
-                  }}
+                  onPress={handleReplayPress}
                 >
                   <Ionicons name="refresh" size={20} color="#FFF" />
                   <Text style={styles.btnText}>Replay</Text>
@@ -110,11 +151,28 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 18,
     color: "#FFF",
-    marginBottom: 20,
+    marginBottom: 10,
     textAlign: "center",
     textShadowColor: "rgba(0,0,0,0.2)",
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
+  },
+  percentage: {
+    fontSize: 16,
+    color: "#FFD700",
+    marginBottom: 15,
+    textAlign: "center",
+    fontWeight: "bold",
+    textShadowColor: "rgba(0,0,0,0.2)",
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  timeUpText: {
+    fontSize: 14,
+    color: "rgba(255,255,255,0.8)",
+    textAlign: "center",
+    marginBottom: 15,
+    fontStyle: 'italic',
   },
   buttonContainer: {
     flexDirection: 'row',
@@ -129,6 +187,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 25,
     marginHorizontal: 5,
+    marginTop: 20,
     flex: 1,
   },
   nextBtn: {
